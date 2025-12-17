@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Productos de Categoría</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Open Sans', sans-serif;
+            background-color: #1a1a1a;
+            color: #f5f5f5;
+            margin: 0;
+        }
+        .container {
+            width: 100%;
+            margin: 0 auto;
+            background-color: #2a2a2a;
+            padding: 0.5rem; /* reducido para acercar contenido a bordes */
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.75rem;
+        }
+        th, td {
+            padding: 0.35rem 0.2rem; /* padding reducido para que el contenido quede más pegado */
+            text-align: center;
+            border-bottom: 1px solid #444;
+            white-space: nowrap;
+        }
+
+        /* Reduce horizontal padding del contenedor de la tabla */
+        .table-container { padding-left: 0.5rem; padding-right: 0.5rem; padding-bottom: 0.5rem; }
+        th { font-weight: 500; color: #d1d5db; }
+        tr:hover { background-color: #383838; }
+
+        /* Botón naranja exacto */
+        .open-form-btn {
+            background-color: #ff6d20;
+            color: white;
+            padding: 0.5rem 1rem; /* más pequeño */
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .open-form-btn:hover { background-color: #e6621f; }
+
+        /* Sidebar 100% igual al DOC 22 */
+        .sidebar-container {
+            position: fixed;
+            top: 0;
+            right: -100%;
+            width: 100%;
+            max-width: 400px;
+            height: 100vh;
+            background-color: #2c313c;
+            color: white;
+            z-index: 70;
+            box-shadow: -4px 0 10px rgba(0, 0, 0, 0.2);
+            transition: right 0.3s ease-in-out;
+            display: flex;
+            flex-direction: column;
+        }
+        .sidebar-container.active { right: 0; }
+        .form-container {
+            padding-top: 5rem;
+            padding-bottom: 2.5rem;
+            padding-left: 2.5rem;
+            padding-right: 2.5rem;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+            justify-content: flex-end;
+        }
+
+        /* Scroll personalizado idéntico */
+        .form-container::-webkit-scrollbar { width: 8px; }
+        .form-container::-webkit-scrollbar-track { background: #4b5563; border-radius: 10px; }
+        .form-container::-webkit-scrollbar-thumb {
+            background-color: #e5e7eb;
+            border-radius: 10px;
+            border: 2px solid #4b5563;
+        }
+        .form-container::-webkit-scrollbar-thumb:hover { background-color: #f5f5f5; }
+
+        /* Botones de acción dentro de la barra lateral: un poco más pequeños */
+        #productSidebar .action-buttons button {
+            padding: 0.5rem 1rem; /* reducir tamaño del botón Registrar dentro del sidebar */
+            font-size: 0.9rem;
+        }
+
+        /* Inputs exactamente como DOC 22 */
+        input, select, textarea {
+            background-color: #4b5563 !important;
+            border: 1px solid #6b7280 !important;
+            border-radius: 6px !important;
+            padding: 0.5rem 0.75rem !important;
+            color: #e5e7eb !important;
+            font-size: 0.875rem !important;
+        }
+        input:focus, select:focus, textarea:focus {
+            outline: none !important;
+            border-color: #6366f1 !important;
+            box-shadow: 0 0 0 2px #6366f1 !important;
+        }
+
+        /* Modal idéntico */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 100;
+            left: 0; top: 0;
+            width: 100%; height: 100%;
+            background-color: rgba(0, 0, 0, 0.7);
+            justify-content: center;
+            align-items: center;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background-color: #2a2a2a;
+            padding: 2rem;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 550px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+
+<div id="main-content" class="p-4 w-full mx-0">
+    <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+        <h1 id="category-title" class="text-base md:text-lg font-semibold text-white uppercase">CARGANDO...</h1>
+        <div class="flex items-center space-x-2">
+            <button class="add-section-btn bg-gray-600 hover:bg-gray-700 text-white p-1 rounded-full transition-colors duration-200" title="Añadir nueva sección">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" />
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <div id="sections-container" class="space-y-6">
+        <!-- Secciones aquí -->
+    </div>
+</div>
+
+<!-- BARRA LATERAL REGISTRAR / EDITAR PRODUCTO (100% IGUAL AL DOC 22) -->
+<div class="sidebar-container" id="productSidebar">
+    <div class="form-container">
+        <div class="form-section">
+            <h2 class="text-2xl font-semibold mb-6 text-white text-center" id="sidebarTitle">Registrar producto</h2>
+            <form id="productForm" class="flex flex-col gap-4">
+                <input type="hidden" id="productId">
+                <input type="hidden" id="productSectionId">
+
+                <input type="text" id="productName" placeholder="Nombre del producto" required class="bg-gray-700 text-white placeholder-gray-400 border-none rounded-xl p-3 w-full text-sm">
+
+                <div class="flex gap-2">
+                    <select id="medidaType" class="bg-gray-700 text-white rounded-xl p-3 text-sm">
+                        <option value="Desde">Desde</option>
+                        <option value="Hasta">Hasta</option>
+                    </select>
+                    <input type="text" id="productMeasureValue" placeholder="Medida (ej. 25x25)" required class="bg-gray-700 text-white placeholder-gray-400 border-none rounded-xl p-3 w-full text-sm">
+                </div>
+
+                <input type="number" step="0.01" id="productPrice" placeholder="Precio por m2" required class="bg-gray-700 text-white placeholder-gray-400 border-none rounded-xl p-3 w-full text-sm">
+
+                <textarea id="productDescription" placeholder="Descripción" class="bg-gray-700 text-white placeholder-gray-400 border-none rounded-xl p-3 w-full text-sm min-h-[8rem]"></textarea>
+
+                <div class="action-buttons mt-6">
+                    <button type="submit" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-6 rounded-lg transition-colors duration-200">
+                        <span id="saveBtnText">Registrar</span>
+                    </button>
+                    <button type="button" id="cancelProductBtn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg transition-colors duration-200">Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- MODALES (idénticos al DOC 22) -->
+<div id="addSectionModal" class="modal">
+    <div class="modal-content">
+        <h2 class="text-lg font-bold mb-4">Añadir Nueva Sección</h2>
+        <p class="mb-4">Introduce el título para la nueva sección.</p>
+        <input type="text" id="newSectionTitle" placeholder="Título de la sección" class="bg-gray-700 text-white placeholder-gray-400 border-none rounded-xl p-3 w-full text-sm mb-4">
+        <div class="flex justify-end space-x-4">
+            <button id="cancelAddSection" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg">Cancelar</button>
+            <button id="confirmAddSection" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-6 rounded-lg">Añadir</button>
+        </div>
+    </div>
+</div>
+
+<div id="deleteProductModal" class="modal">
+    <div class="modal-content">
+        <h2 class="text-lg font-bold mb-4">Confirmar Eliminación de Producto</h2>
+        <p class="mb-4">¿Estás seguro de que quieres eliminar este producto?</p>
+        <div class="flex justify-end space-x-4">
+            <button id="cancelDeleteProduct" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg">Cancelar</button>
+            <button id="confirmDeleteProduct" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<div id="deleteSectionModal" class="modal">
+    <div class="modal-content">
+        <h2 class="text-lg font-bold mb-4">Confirmar Eliminación de Sección</h2>
+        <p class="mb-4">¿Estás seguro de que quieres eliminar esta sección y todos los productos que contiene? Esta acción no se puede deshacer.</p>
+        <div class="flex justify-end space-x-4">
+            <button id="cancelDeleteSection" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg">Cancelar</button>
+            <button id="confirmDeleteSection" class="bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-6 rounded-lg">Eliminar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const supabase = window.parent.supabase;
+    let categoryId = null;
+    let pendingDeleteProduct = null;
+    let pendingDeleteSection = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const params = new URLSearchParams(window.location.search);
+        categoryId = params.get('id');
+        const title = params.get('titulo') || 'Categoría';
+        document.getElementById('category-title').textContent = title.toUpperCase();
+        if (!categoryId) return alert('Error: categoría no especificada');
+        loadData();
+    });
+
+    async function loadData() {
+        const { data: sections } = await supabase
+            .from('sections')
+            .select('id, title, products(*)')
+            .eq('category_id', categoryId)
+            .order('title');
+
+        const container = document.getElementById('sections-container');
+        const userRole = sessionStorage.getItem('userRole');
+        const isManager = userRole === 'gerente';
+
+        container.innerHTML = sections.length === 0
+            ? '<p class="text-center text-gray-400 py-10">No hay secciones creadas.</p>'
+            : sections.map(s => createSectionHTML(s, isManager)).join('');
+    }
+
+    function createSectionHTML(section, isManager) {
+        const products = section.products || [];
+        const rows = products.length === 0
+            ? `<tr><td colspan="6" class="text-center py-8 text-gray-500">No hay productos registrados.</td></tr>`
+            : products.map((p, i) => {
+                const [type, value] = p.medida ? p.medida.split(' ') : ['Desde', ''];
+                return `
+                    <tr class="hover:bg-gray-700">
+                        <td class="py-2 text-center">${i + 1}</td>
+                        <td class="py-2 text-center">${p.nombre_producto}</td>
+                        <td class="py-2 text-center">${p.medida || '-'}</td>
+                        <td class="py-2 text-center">${p.precio_m2 ? parseFloat(p.precio_m2).toString() : '-'}</td>
+                        <td class="py-2 text-center">${p.descripcion || ''}</td>
+                        <td class="py-2 text-center space-x-2">
+                            ${isManager ? `
+                                <button class="edit-btn text-indigo-400 hover:text-indigo-300" data-product='${JSON.stringify(p)}'>
+                                    <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><path d="M17.414 2.586a2 2 0 00-2.828 0L7 10.172V13h2.828l7.586-7.586a2 2 0 000-2.828z"/></svg>
+                                </button>
+                                <button class="delete-btn text-red-500 hover:text-red-400" data-id="${p.id}">
+                                    <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"/></svg>
+                                </button>
+                            ` : ''}
+                        </td>
+                    </tr>`;
+            }).join('');
+
+        const buttons = isManager ? `
+            <button class="delete-section-btn text-red-500 hover:text-red-400" data-id="${section.id}">
+                <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"/></svg>
+            </button>
+            <button class="open-form-btn text-xs uppercase" data-section-id="${section.id}">Registrar</button>
+        ` : '';
+
+        return `
+            <div class="container mx-auto bg-gray-800 rounded-xl shadow-lg">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-4 p-4">
+                    <h1 class="text-lg font-bold uppercase">${section.title}</h1>
+                    <div class="flex items-center space-x-3">${buttons}</div>
+                </div>
+                <div class="table-container px-2 pb-2">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="bg-gray-700 text-white uppercase">
+                                <th class="py-2 px-1 rounded-tl-lg">NRO.</th>
+                                <th class="py-2 px-1">NOMBRE</th>
+                                <th class="py-2 px-1">MEDIDA (CM)</th>
+                                <th class="py-2 px-1">PRECIO M2</th>
+                                <th class="py-2 px-1">DESCRIPCION</th>
+                                <th class="py-2 px-1 rounded-tr-lg"></th>
+                            </tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            </div>`;
+    }
+
+    // === INTERACCIÓN (100% igual al DOC 22) ===
+    document.addEventListener('click', e => {
+        const t = e.target.closest.bind(e.target);
+
+        if (t('.open-form-btn')) {
+            const sid = t('.open-form-btn').dataset.sectionId;
+            document.getElementById('productSectionId').value = sid;
+            document.getElementById('productId').value = '';
+            document.getElementById('productForm').reset();
+            document.getElementById('medidaType').value = 'Desde';
+            document.getElementById('sidebarTitle').textContent = 'Registrar producto';
+            document.getElementById('saveBtnText').textContent = 'Registrar';
+            document.getElementById('productSidebar').classList.add('active');
+        }
+
+        if (t('.edit-btn')) {
+            const p = JSON.parse(t('.edit-btn').dataset.product);
+            const [type, ...valueParts] = p.medida ? p.medida.split(' ') : ['Desde', ''];
+            document.getElementById('productId').value = p.id;
+            document.getElementById('productSectionId').value = p.section_id;
+            document.getElementById('productName').value = p.nombre_producto;
+            document.getElementById('medidaType').value = type;
+            document.getElementById('productMeasureValue').value = valueParts.join(' ');
+            document.getElementById('productPrice').value = p.precio_m2 || '';
+            document.getElementById('productDescription').value = p.descripcion || '';
+            document.getElementById('sidebarTitle').textContent = 'Editar producto';
+            document.getElementById('saveBtnText').textContent = 'Guardar cambios';
+            document.getElementById('productSidebar').classList.add('active');
+        }
+
+        if (t('.delete-btn')) {
+            pendingDeleteProduct = t('.delete-btn').dataset.id;
+            document.getElementById('deleteProductModal').classList.add('active');
+        }
+
+        if (t('.delete-section-btn')) {
+            pendingDeleteSection = t('.delete-section-btn').dataset.id;
+            document.getElementById('deleteSectionModal').classList.add('active');
+        }
+
+        if (t('.add-section-btn')) {
+            document.getElementById('addSectionModal').classList.add('active');
+            setTimeout(() => document.getElementById('newSectionTitle').focus(), 100);
+        }
+    });
+
+    // Cancelar
+    document.getElementById('cancelProductBtn').onclick = () => {
+        document.getElementById('productSidebar').classList.remove('active');
+    };
+
+    // Guardar producto
+    document.getElementById('productForm').onsubmit = async e => {
+        e.preventDefault();
+        const id = document.getElementById('productId').value;
+        const medida = `${document.getElementById('medidaType').value} ${document.getElementById('productMeasureValue').value.trim()}`;
+
+        const data = {
+            section_id: document.getElementById('productSectionId').value,
+            nombre_producto: document.getElementById('productName').value.trim(),
+            medida: medida.trim(),
+            precio_m2: parseFloat(document.getElementById('productPrice').value) || null,
+            descripcion: document.getElementById('productDescription').value.trim()
+        };
+
+        if (id) await supabase.from('products').update(data).eq('id', id);
+        else await supabase.from('products').insert([data]);
+
+        document.getElementById('productSidebar').classList.remove('active');
+        loadData();
+    };
+
+    // Añadir sección
+    document.getElementById('confirmAddSection').onclick = async () => {
+        const title = document.getElementById('newSectionTitle').value.trim();
+        if (!title) return;
+        await supabase.from('sections').insert([{ title, category_id: categoryId }]);
+        document.getElementById('addSectionModal').classList.remove('active');
+        document.getElementById('newSectionTitle').value = '';
+        loadData();
+    };
+
+    // Eliminar
+    document.getElementById('confirmDeleteProduct').onclick = async () => {
+        await supabase.from('products').delete().eq('id', pendingDeleteProduct);
+        document.getElementById('deleteProductModal').classList.remove('active');
+        loadData();
+    };
+
+    document.getElementById('confirmDeleteSection').onclick = async () => {
+        await supabase.from('products').delete().eq('section_id', pendingDeleteSection);
+        await supabase.from('sections').delete().eq('id', pendingDeleteSection);
+        document.getElementById('deleteSectionModal').classList.remove('active');
+        loadData();
+    };
+
+    // Cerrar modales
+    document.querySelectorAll('#cancelAddSection, #cancelDeleteProduct, #cancelDeleteSection').forEach(b =>
+        b.onclick = () => b.closest('.modal').classList.remove('active')
+    );
+</script>
+</body>
+</html>

@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Presupuestos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js para dibujar la gráfica -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Open Sans', sans-serif;
+            background-color: #1a1a1a;
+            color: #f5f5f5;
+        }
+        .container {
+            max-width: 90%;
+            margin: 1rem auto;
+            background-color: #2a2a2a;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .table-container {
+            overflow-x: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.75rem;
+        }
+        th, td {
+            padding: 0.75rem 0.5rem;
+            text-align: center;
+            border-bottom: 1px solid #444;
+            white-space: nowrap;
+        }
+        th {
+            font-weight: 500;
+            color: #d1d5db;
+        }
+        tr:hover {
+            background-color: #383838;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100">
+
+<div id="presupuestosContent" class="container mx-auto p-8 bg-gray-800 rounded-xl shadow-lg">
+    <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+        <h1 class="text-xl md:text-lg font-bold text-white mb-4 md:mb-0 uppercase">Presupuesto</h1>
+        <div class="search-container flex items-center space-x-4">
+            <button id="costosPBtn" class="bg-orange-500 hover:bg-orange-600 text-white font-medium text-xs uppercase py-2.5 px-4 rounded-lg transition-colors duration-200">registro de costos P.</button>
+        </div>
+    </div>
+    
+    <!-- Gráficas: tarta (izq) + línea comparativa (der) -->
+    <div class="charts-grid mb-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="bg-gray-700 p-4 rounded-lg">
+            <h3 class="text-sm text-white font-semibold mb-2">Distribución de ingresos</h3>
+            <div class="h-64">
+                <canvas id="pieChart" class="w-full h-full"></canvas>
+            </div>
+        </div>
+        <div class="bg-gray-700 p-4 rounded-lg">
+            <h3 class="text-sm text-white font-semibold mb-2">Ingresos mensuales vs anuales</h3>
+            <div class="h-64">
+                <canvas id="lineForecastChart" class="w-full h-full"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table class="w-full text-xs">
+            <thead>
+                <tr class="bg-gray-700 text-white text-center uppercase">
+                    <th class="py-3 px-4 rounded-tl-lg">NRO COT.</th>
+                    <th class="py-3 px-4">FECHA</th>
+                    <th class="py-3 px-4">PRECIO V.</th>
+                    <th class="py-3 px-4">PRECIO T.</th>
+                    <th class="py-3 px-4">G.TOTAL</th>
+                    <th class="py-3 px-4 rounded-tr-lg">ACCIONES</th>
+                </tr>
+            </thead>
+            <tbody id="budgetTableBody" class="text-gray-300">
+                <!-- Ejemplo de fila -->
+                <tr>
+                    <td class="py-3 px-4">001</td>
+                    <td class="py-3 px-4">25-07-2024</td>
+                    <td class="py-3 px-4">$120.000</td>
+                    <td class="py-3 px-4">$70.000</td>
+                    <td class="py-3 px-4">
+                        <span class="font-bold text-green-400">$50.000</span>
+                    </td>
+                    <td class="py-3 px-4">
+                        <button class="text-indigo-400 hover:text-indigo-300">Editar</button>
+                    </td>
+                </tr>
+                <tr><td colspan="6" class="text-center py-4 text-gray-400">No hay presupuestos registrados.</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Panel Registro de Costos -->
+<div id="costosPanel" class="fixed inset-0 z-50 hidden items-center justify-center bg-black bg-opacity-75">
+    <div class="relative w-[98%] h-[95%] max-w-[98vw] bg-gray-800 rounded-xl shadow-2xl flex flex-col p-6">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-3">
+            <h2 class="text-lg font-bold text-white uppercase">Registro de costos</h2>
+            <button id="closeCostosPanel" class="text-gray-400 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="flex flex-col md:flex-row gap-4 flex-1 min-h-[300px]">
+            <!-- Listado (65-70%) -->
+            <div class="md:w-2/3 lg:w-[70%] w-full flex flex-col">
+                <div class="table-container flex-1 overflow-y-auto">
+            <table class="w-full text-xs">
+                        <thead class="sticky top-0 bg-gray-700">
+                            <tr class="bg-gray-700 text-white uppercase">
+                                <th class="py-3 pl-20 pr-3 rounded-tl-lg text-left">Nombre del grupo</th>
+                                <th class="py-3 px-4 text-center">Precio</th>
+                                <th class="py-3 px-4 rounded-tr-lg text-center">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="costosTableBody" class="text-gray-300">
+                            <tr><td colspan="3" class="text-center py-4 text-gray-400">No hay costos registrados.</td></tr>
+                </tbody>
+            </table>
+                </div>
+            </div>
+            <!-- Gráfica vertical (30-35%) -->
+            <div class="md:w-1/3 lg:w-[30%] w-full bg-gray-700/60 border border-gray-600 rounded-xl p-4 flex flex-col gap-3">
+                <h3 class="text-sm font-semibold text-white uppercase">Gráfica</h3>
+                <div class="flex-1 min-h-[200px] flex items-center justify-center">
+                    <canvas id="costosChart" class="w-full h-full"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal para la Gráfica -->
+<div id="graficaModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black bg-opacity-75">
+    <div class="relative w-[95%] h-[95%] bg-gray-800 rounded-xl shadow-2xl flex flex-col p-6">
+        <div class="flex justify-between items-center mb-4 border-b border-gray-700 pb-3">
+            <h2 class="text-lg font-bold text-white uppercase">Gráfica de Ventas</h2>
+            <button id="closeGraficaModal" class="text-gray-400 hover:text-white transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div id="graficaContainer" class="flex-grow flex items-center justify-center">
+            <!-- Aquí se renderizará la gráfica de ganancias -->
+            <canvas id="myEarningsChart" class="w-full h-full"></canvas>
+            <!-- Este texto es un marcador de posición y se puede eliminar cuando se implemente la gráfica -->
+            <p id="graficaPlaceholder" class="text-center text-gray-400">El contenedor de la gráfica está listo.</p>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- Verificar rol de usuario ---
+    const userRole = sessionStorage.getItem('userRole');
+    const presupuestosContent = document.getElementById('presupuestosContent');
+    
+    // Si el usuario no es gerente, ocultar todo el contenido
+    if (userRole !== 'gerente') {
+        if (presupuestosContent) {
+            presupuestosContent.innerHTML = '<div class="text-center py-8"><p class="text-red-400 text-lg">No tienes permisos para acceder a esta sección.</p></div>';
+        }
+        return; // Detener la ejecución del resto del código
+    }
+    
+    // --- Conexión a Supabase ---
+    const supabase = window.parent.supabase;
+    if (!supabase) {
+        alert("Error: No se pudo conectar a Supabase.");
+        return;
+    }
+
+    // --- Panel de registro de costos ---
+    const costosPBtn = document.getElementById('costosPBtn');
+    const costosPanel = document.getElementById('costosPanel');
+    const closeCostosPanel = document.getElementById('closeCostosPanel');
+    const costosTableBody = document.getElementById('costosTableBody');
+    const costosChartCanvas = document.getElementById('costosChart');
+
+    const openCostosPanel = () => {
+        costosPanel.classList.remove('hidden');
+        costosPanel.classList.add('flex');
+    };
+
+    const hideCostosPanel = () => {
+        costosPanel.classList.add('hidden');
+        costosPanel.classList.remove('flex');
+    };
+
+    if (costosPBtn) costosPBtn.addEventListener('click', openCostosPanel);
+    if (closeCostosPanel) closeCostosPanel.addEventListener('click', hideCostosPanel);
+    costosPanel.addEventListener('click', (e) => {
+        if (e.target === costosPanel) hideCostosPanel();
+    });
+
+    // Datos locales del listado de costos (en memoria)
+    const costItems = [];
+    const STORAGE_KEY = 'presupuestos_costos_precios';
+
+    function formatCurrencyCL(value) {
+        const number = Number(value) || 0;
+        return number.toLocaleString('es-CL', { style: 'currency', currency: 'CLP', minimumFractionDigits: 0 });
+    }
+
+    // Guardar precios en localStorage
+    function savePricesToLocalStorage() {
+        const pricesMap = {};
+        costItems.forEach(item => {
+            if (item.price > 0) {
+                pricesMap[item.name] = item.price;
+            }
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(pricesMap));
+    }
+
+    // Cargar precios desde localStorage
+    function loadPricesFromLocalStorage() {
+        try {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            return stored ? JSON.parse(stored) : {};
+        } catch (err) {
+            console.error('Error cargando precios desde localStorage:', err);
+            return {};
+        }
+    }
+
+    // Colores para los cuadritos (mismo orden que en la gráfica)
+    const colorPalette = ['#e6e9ee','#9aa7cf','#2b2b7a','#f97316','#10b981','#8b5cf6','#ec4899','#06b6d4','#84cc16','#f59e0b'];
+
+    function renderCostTable() {
+        if (!costosTableBody) return;
+        costosTableBody.innerHTML = '';
+        if (costItems.length === 0) {
+            costosTableBody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-gray-400">No hay costos registrados.</td></tr>';
+            return;
+        }
+        costItems.forEach((item, idx) => {
+            const tr = document.createElement('tr');
+            const color = colorPalette[idx % colorPalette.length];
+            tr.innerHTML = `
+                 <td class="py-3 pl-20 pr-3">
+                    <div class="flex items-center gap-2">
+                        <span class="w-4 h-4 rounded border border-white flex-shrink-0" style="background-color: ${color};"></span>
+                        <span>${item.name}</span>
+                    </div>
+                </td>
+                <td class="py-3 px-4 text-center font-semibold text-orange-300">${formatCurrencyCL(item.price)}</td>
+                <td class="py-3 px-4 text-center">
+                    <div class="flex items-center justify-center gap-2">
+                        <button data-idx="${idx}" class="edit-cost-btn bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded">Figura</button>
+                    </div>
+                </td>
+            `;
+            costosTableBody.appendChild(tr);
+        });
+
+        // Listeners de acciones
+        costosTableBody.querySelectorAll('.edit-cost-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = Number(e.currentTarget.dataset.idx);
+                if (Number.isInteger(idx) && costItems[idx]) {
+                    const newPriceStr = prompt('Precio:', costItems[idx].price);
+                    const newPrice = Number(newPriceStr);
+                    if (!newPriceStr || isNaN(newPrice) || newPrice < 0) return;
+                    // Mantener el nombre original, solo actualizar precio
+                    costItems[idx] = { ...costItems[idx], price: newPrice };
+                    savePricesToLocalStorage(); // Guardar en localStorage
+                    renderCostTable();
+                    renderCostosChart();
+                }
+            });
+        });
+    }
+
+    const fallbackCostItems = [
+        { name: 'Ingresos reales', price: 50000 },
+        { name: 'Gastos operativos', price: 28900 },
+        { name: 'Beneficio neto', price: 21100 },
+    ];
+
+    async function loadSectionsAsCosts() {
+        try {
+            const { data, error } = await supabase.from('sections').select('title');
+            if (error) throw error;
+            const savedPrices = loadPricesFromLocalStorage(); // Cargar precios guardados
+            costItems.length = 0;
+            (data || []).forEach(sec => {
+                if (sec?.title) {
+                    // Usar precio guardado si existe, sino 0
+                    const price = savedPrices[sec.title] || 0;
+                    costItems.push({ name: sec.title, price: price });
+                }
+            });
+            renderCostTable();
+            renderCostosChart();
+        } catch (err) {
+            console.error('Error cargando secciones como costos:', err);
+            renderCostTable();
+            renderCostosChart();
+        }
+    }
+
+    let costosChart = null;
+    function renderCostosChart() {
+        if (!costosChartCanvas) return;
+        if (costosChart) {
+            costosChart.destroy();
+            costosChart = null;
+        }
+        const itemsToChart = costItems.length > 0 ? costItems : fallbackCostItems;
+        const labels = itemsToChart.map(i => i.name);
+        const data = itemsToChart.map(i => i.price);
+        const colors = itemsToChart.map((_, idx) => colorPalette[idx % colorPalette.length]);
+        costosChart = new Chart(costosChartCanvas.getContext('2d'), {
+            type: 'pie',
+            data: {
+                labels,
+                datasets: [{
+                    data,
+                    backgroundColor: colors,
+                    borderColor: '#ffffff',
+                    borderWidth: 1,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                }
+            }
+        });
+    }
+
+    // Render inicial de tabla y gráfica de costos (trayendo secciones)
+    loadSectionsAsCosts();
+
+    // --- Lógica para el modal de la gráfica ---
+    const graficaVBtn = document.getElementById('graficaVBtn');
+    const graficaModal = document.getElementById('graficaModal');
+    const closeGraficaModal = document.getElementById('closeGraficaModal');
+
+    // Si el botón existe, asociar el evento de abrir modal + crear gráfica
+    if (graficaVBtn) {
+        graficaVBtn.addEventListener('click', () => {
+            graficaModal.classList.remove('hidden');
+            graficaModal.classList.add('flex');
+            // esconder placeholder y mostrar canvas
+            const ph = document.getElementById('graficaPlaceholder');
+            if (ph) ph.style.display = 'none';
+            const canvas = document.getElementById('myEarningsChart');
+            if (canvas) canvas.style.display = 'block';
+            createEarningsChart();
+        });
+    }
+
+    function closeModal() {
+        graficaModal.classList.add('hidden');
+        graficaModal.classList.remove('flex');
+    }
+
+    closeGraficaModal.addEventListener('click', closeModal);
+
+    // Cerrar el modal al hacer clic en el fondo oscuro
+    graficaModal.addEventListener('click', (event) => {
+        if (event.target === graficaModal) {
+            closeModal();
+        }
+    });
+
+    // --- Lógica para dibujar la gráfica con Chart.js ---
+    let earningsChart = null;
+    const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    // Valores mensuales (positivo = ganancias, negativo = pérdidas) - ajusta según tus datos reales
+    const monthlyValues = [-10000, -12000, 7000, 2000, 4000, 8000, -4000, 3000, 6000, 10000, 22000, 40000];
+
+    function computeCumulative(values) {
+        const out = [];
+        let sum = 0;
+        for (const v of values) {
+            sum += v;
+            out.push(sum);
+        }
+        return out;
+    }
+
+    function formatEuro(value) {
+        return value.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+    }
+
+    function createEarningsChart() {
+        const ctx = document.getElementById('myEarningsChart').getContext('2d');
+        const cumulative = computeCumulative(monthlyValues);
+
+        // Si ya existe, destruirla antes de crear otra
+        if (earningsChart) {
+            earningsChart.destroy();
+            earningsChart = null;
+        }
+
+        earningsChart = new Chart(ctx, {
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        type: 'bar',
+                        label: 'Mensual',
+                        data: monthlyValues,
+                        backgroundColor: monthlyValues.map(v => v < 0 ? 'rgba(220,38,38,0.9)' : 'rgba(34,197,94,0.9)'),
+                        borderColor: monthlyValues.map(v => v < 0 ? 'rgba(220,38,38,1)' : 'rgba(34,197,94,1)'),
+                        borderWidth: 1,
+                        yAxisID: 'y',
+                    },
+                    {
+                        type: 'line',
+                        label: 'Acumulado',
+                        data: cumulative,
+                        borderColor: '#000',
+                        backgroundColor: '#000',
+                        borderWidth: 2,
+                        tension: 0.25,
+                        pointRadius: 5,
+                        pointBackgroundColor: '#000',
+                        yAxisID: 'y',
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: {
+                    legend: { labels: { color: '#e5e7eb' } },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => formatEuro(ctx.parsed.y)
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        ticks: {
+                            color: '#e5e7eb',
+                            callback: (value) => {
+                                // Mostrar en formato euro sin decimales
+                                try { return formatEuro(Number(value)); } catch(e) { return value; }
+                            }
+                        },
+                        grid: { color: 'rgba(255,255,255,0.05)' }
+                    },
+                    x: {
+                        ticks: { color: '#e5e7eb' },
+                        grid: { color: 'rgba(255,255,255,0.02)' }
+                    }
+                }
+            }
+        });
+    }
+
+    // (evento de apertura manejado de forma segura arriba)
+
+    // Destruir o pausar la gráfica al cerrar el modal
+    closeGraficaModal.addEventListener('click', () => {
+        if (earningsChart) {
+            earningsChart.destroy();
+            earningsChart = null;
+        }
+    });
+
+    // --- Gráficas en la parte superior de la página (tarta + línea comparativa) ---
+    let pieChart = null;
+    let forecastChart = null;
+
+    // Datos de ejemplo para la tarta (porcentajes)
+    const pieLabels = ['Ingresos reales','Gastos operativos','Beneficio neto'];
+    const pieData = [50, 28.9, 21.1];
+
+    // Datos de ejemplo para la línea (mensuales)
+    const forecastLabels = months; // reutilizamos 'months' definido arriba
+    const ingresosMensuales = [21000, 23000, 24500, 29000, 27000, 29500, 32000, 31500, 33000, 36000, 37500, 45000];
+    const ingresosAnuales = computeCumulative(ingresosMensuales); // Ingresos anuales como acumulado
+
+    function createPieChart() {
+        const ctx = document.getElementById('pieChart').getContext('2d');
+        if (pieChart) { pieChart.destroy(); pieChart = null; }
+        pieChart = new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: pieLabels,
+                datasets: [{
+                    data: pieData,
+                    backgroundColor: ['#e6e9ee','#9aa7cf','#2b2b7a'],
+                    borderColor: ['#ffffff','#ffffff','#ffffff'],
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'left', labels: { color: '#e5e7eb' } },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.label}: ${ctx.parsed}%`
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    function createForecastChart() {
+        const ctx = document.getElementById('lineForecastChart').getContext('2d');
+        if (forecastChart) { forecastChart.destroy(); forecastChart = null; }
+        forecastChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: forecastLabels,
+                datasets: [
+                    { // Ingresos mensuales
+                        label: 'Ingresos mensuales',
+                        data: ingresosMensuales,
+                        borderColor: 'rgba(34,197,94,0.9)',
+                        backgroundColor: 'rgba(34,197,94,0.1)',
+                        tension: 0.25,
+                        pointRadius: 4
+                    },
+                    { // Ingresos anuales (acumulados)
+                        label: 'Ingresos anuales',
+                        data: ingresosAnuales,
+                        borderColor: 'rgba(156,163,175,0.9)',
+                        backgroundColor: 'rgba(156,163,175,0.05)',
+                        tension: 0.25,
+                        pointRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: 'index', intersect: false },
+                plugins: { legend: { labels: { color: '#e5e7eb' } }, tooltip: { callbacks: { label: (ctx) => formatEuro(ctx.parsed.y) } } },
+                scales: {
+                    y: {
+                        ticks: { color: '#e5e7eb', callback: (value) => formatEuro(Number(value)) },
+                        grid: { color: 'rgba(255,255,255,0.03)' }
+                    },
+                    x: { ticks: { color: '#e5e7eb' }, grid: { color: 'rgba(255,255,255,0.01)' } }
+                }
+            }
+        });
+    }
+
+    // Crear las gráficas al cargar la página
+    createPieChart();
+    createForecastChart();
+});
+</script>
+
+</body>
+</html>
